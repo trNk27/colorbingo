@@ -1,0 +1,1387 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <title>Disco Bingo!</title>
+  <link href="https://fonts.googleapis.com/css2?family=Righteous&display=swap" rel="stylesheet">
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      background: #080810;
+      min-height: 100vh;
+      font-family: 'Righteous', 'Arial Black', sans-serif;
+      color: #fff;
+      overflow-x: hidden;
+    }
+
+    /* ── Stars background ── */
+    #stars {
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      z-index: 0;
+    }
+
+    /* ── Name entry overlay ── */
+    #nameOverlay {
+      position: fixed;
+      inset: 0;
+      z-index: 100;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      background: rgba(8, 8, 16, 0.88);
+      backdrop-filter: blur(6px);
+      padding: 24px;
+    }
+    #nameOverlay.hidden { display: none; }
+
+    .name-card {
+      width: 100%;
+      max-width: 360px;
+      background: #12122a;
+      border: 2px solid rgba(204, 68, 255, 0.4);
+      border-radius: 20px;
+      padding: 36px 28px 32px;
+      box-shadow: 0 0 40px rgba(204, 68, 255, 0.25), 0 0 80px rgba(68, 170, 255, 0.1);
+      text-align: center;
+    }
+
+    .name-card h2 {
+      font-size: clamp(1.5rem, 7vw, 2rem);
+      letter-spacing: 3px;
+      background: linear-gradient(90deg, #ff6eb4, #cc44ff, #44aaff);
+      background-size: 200% auto;
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+      background-clip: text;
+      animation: rainbow 3s linear infinite;
+      margin-bottom: 8px;
+    }
+
+    .name-card p {
+      font-size: 0.75rem;
+      color: #666;
+      letter-spacing: 2px;
+      text-transform: uppercase;
+      margin-bottom: 28px;
+    }
+
+    #nameInput {
+      display: block;
+      width: 100%;
+      padding: 14px 16px;
+      background: rgba(255, 255, 255, 0.05);
+      border: 2px solid rgba(204, 68, 255, 0.35);
+      border-radius: 12px;
+      font-family: inherit;
+      font-size: 1.1rem;
+      color: #fff;
+      text-align: center;
+      letter-spacing: 2px;
+      outline: none;
+      margin-bottom: 18px;
+      transition: border-color 0.2s, box-shadow 0.2s;
+    }
+    #nameInput::placeholder { color: #444; }
+    #nameInput:focus {
+      border-color: #cc44ff;
+      box-shadow: 0 0 16px rgba(204, 68, 255, 0.4);
+    }
+
+    .btn-lets-play {
+      display: block;
+      width: 100%;
+      padding: 14px;
+      border: none;
+      border-radius: 12px;
+      font-family: inherit;
+      font-size: 1rem;
+      letter-spacing: 3px;
+      text-transform: uppercase;
+      cursor: pointer;
+      background: linear-gradient(135deg, #ff6eb4, #cc44ff, #44aaff);
+      color: #fff;
+      box-shadow: 0 0 20px rgba(204, 68, 255, 0.5);
+      transition: transform 0.1s, box-shadow 0.1s;
+    }
+    .btn-lets-play:active {
+      transform: scale(0.97);
+      box-shadow: 0 0 30px rgba(204, 68, 255, 0.8);
+    }
+
+    /* ── Layout ── */
+    .container {
+      position: relative;
+      z-index: 1;
+      max-width: 460px;
+      margin: 0 auto;
+      padding: 18px 14px 40px;
+    }
+
+    /* ── Title ── */
+    h1 {
+      text-align: center;
+      font-size: clamp(2.6rem, 10vw, 3.8rem);
+      background: linear-gradient(90deg, #ff6eb4, #cc44ff, #44aaff, #44ff88, #ffe844, #ff6eb4);
+      background-size: 300% auto;
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+      background-clip: text;
+      animation: rainbow 3s linear infinite;
+      letter-spacing: 4px;
+      margin-bottom: 4px;
+    }
+
+    .subtitle {
+      text-align: center;
+      font-size: 0.75rem;
+      letter-spacing: 3px;
+      text-transform: uppercase;
+      margin-bottom: 18px;
+    }
+    .subtitle .player-name {
+      color: #cc44ff;
+      text-shadow: 0 0 10px #cc44ff88;
+    }
+    .subtitle .dim { color: #555; }
+
+    @keyframes rainbow {
+      to { background-position: 300% center; }
+    }
+
+    /* ── Win banner ── */
+    #winBanner {
+      display: none;
+      text-align: center;
+      font-size: clamp(1.8rem, 8vw, 2.6rem);
+      letter-spacing: 3px;
+      background: linear-gradient(90deg, #ffe844, #ff6eb4, #cc44ff, #ffe844);
+      background-size: 300% auto;
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+      background-clip: text;
+      animation: rainbow 1s linear infinite;
+      margin-bottom: 14px;
+    }
+    #winBanner.show { display: block; }
+
+    /* ── Bingo grid ── */
+    .bingo-grid {
+      display: grid;
+      grid-template-columns: repeat(5, 1fr);
+      gap: 5px;
+      margin-bottom: 16px;
+    }
+
+    .cell {
+      aspect-ratio: 1;
+      border-radius: 10px;
+      cursor: pointer;
+      position: relative;
+      border: 2px solid rgba(255,255,255,0.18);
+      overflow: hidden;
+      transition: transform 0.08s ease, filter 0.15s ease;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .cell:active { transform: scale(0.88); }
+
+    .cell.pink   { background: #ff6eb4; box-shadow: 0 0 14px #ff6eb488; }
+    .cell.purple { background: #cc44ff; box-shadow: 0 0 14px #cc44ff88; }
+    .cell.green  { background: #44ff88; box-shadow: 0 0 14px #44ff8888; }
+    .cell.yellow { background: #ffe844; box-shadow: 0 0 14px #ffe84488; }
+    .cell.blue   { background: #44aaff; box-shadow: 0 0 14px #44aaff88; }
+
+    .cell-label {
+      font-size: clamp(0.45rem, 2.2vw, 0.65rem);
+      font-weight: bold;
+      color: rgba(0,0,0,0.5);
+      letter-spacing: 0.5px;
+      text-transform: uppercase;
+      pointer-events: none;
+      user-select: none;
+    }
+    .cell.yellow .cell-label { color: rgba(0,0,0,0.4); }
+
+    .cell.crossed { filter: brightness(0.35) saturate(0.5); }
+    .cell.crossed::after {
+      content: '✕';
+      position: absolute;
+      inset: 0;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: clamp(1.2rem, 6vw, 1.8rem);
+      color: rgba(255,255,255,0.9);
+    }
+
+    .cell.bingo-win {
+      animation: winPulse 0.45s ease-in-out infinite alternate;
+    }
+    @keyframes winPulse {
+      from { filter: brightness(1.4) saturate(1.5); transform: scale(1); }
+      to   { filter: brightness(2.2) saturate(2);   transform: scale(1.06); }
+    }
+
+    /* ── Buttons ── */
+    .btn-new-game {
+      display: block;
+      width: 100%;
+      padding: 13px;
+      border: none;
+      border-radius: 12px;
+      font-family: inherit;
+      font-size: 1rem;
+      letter-spacing: 2px;
+      text-transform: uppercase;
+      cursor: pointer;
+      background: linear-gradient(135deg, #ff6eb4, #cc44ff, #44aaff);
+      color: #fff;
+      margin-bottom: 22px;
+      box-shadow: 0 0 20px #cc44ff66;
+      transition: transform 0.1s, box-shadow 0.1s;
+    }
+    .btn-new-game:active {
+      transform: scale(0.97);
+      box-shadow: 0 0 30px #cc44ffaa;
+    }
+
+    /* ── Drawing section ── */
+    .section-label {
+      font-size: 0.72rem;
+      color: #666;
+      text-transform: uppercase;
+      letter-spacing: 2px;
+      margin-bottom: 8px;
+    }
+
+    .canvas-wrapper {
+      position: relative;
+      border: 2px solid rgba(255,255,255,0.1);
+      border-radius: 12px;
+      overflow: hidden;
+      background: #10101e;
+      box-shadow: 0 0 20px rgba(204,68,255,0.12);
+    }
+
+    /* ── Hidden drawing overlay ── */
+    #hiddenOverlay {
+      display: none;
+      position: absolute;
+      top: 0; left: 0; right: 0;
+      height: 200px;
+      align-items: center;
+      justify-content: center;
+      flex-direction: column;
+      gap: 10px;
+      background: rgba(10, 10, 20, 0.6);
+      pointer-events: none;
+    }
+    #hiddenOverlay.show { display: flex; }
+    #hiddenOverlay svg { opacity: 0.45; }
+    #hiddenOverlay span {
+      font-size: 0.65rem;
+      letter-spacing: 3px;
+      color: #555;
+      text-transform: uppercase;
+    }
+
+    #drawing {
+      display: block;
+      width: 100%;
+      cursor: crosshair;
+      touch-action: none;
+      background: #10101e;
+    }
+
+    .canvas-controls {
+      display: flex;
+      gap: 8px;
+      padding: 9px;
+      background: rgba(255,255,255,0.04);
+      border-top: 1px solid rgba(255,255,255,0.07);
+    }
+
+    .btn {
+      flex: 1;
+      padding: 10px 6px;
+      border: none;
+      border-radius: 8px;
+      font-family: inherit;
+      font-size: 0.82rem;
+      letter-spacing: 1px;
+      text-transform: uppercase;
+      cursor: pointer;
+      transition: transform 0.08s, opacity 0.1s;
+    }
+    .btn:active { transform: scale(0.94); }
+
+    .btn-clear {
+      background: rgba(255,255,255,0.08);
+      color: #999;
+      border: 1px solid rgba(255,255,255,0.1);
+    }
+
+    .btn-hide {
+      background: linear-gradient(135deg, #cc44ff, #44aaff);
+      color: #fff;
+    }
+
+    .color-strip {
+      display: flex;
+      gap: 7px;
+      padding: 9px;
+      background: rgba(255,255,255,0.04);
+      border-top: 1px solid rgba(255,255,255,0.07);
+      align-items: center;
+    }
+    .color-strip span {
+      font-size: 0.65rem;
+      color: #555;
+      text-transform: uppercase;
+      letter-spacing: 1px;
+      white-space: nowrap;
+    }
+    .pen-swatch {
+      width: 26px;
+      height: 26px;
+      border-radius: 50%;
+      border: 2px solid transparent;
+      cursor: pointer;
+      flex-shrink: 0;
+      transition: transform 0.1s;
+    }
+    .pen-swatch.active { border-color: #fff; transform: scale(1.2); }
+
+    /* ── Confirm modal ── */
+    #confirmModal {
+      position: fixed;
+      inset: 0;
+      z-index: 100;
+      display: none;
+      align-items: center;
+      justify-content: center;
+      background: rgba(8, 8, 16, 0.88);
+      backdrop-filter: blur(6px);
+      padding: 24px;
+    }
+    #confirmModal.show { display: flex; }
+
+    .confirm-card {
+      width: 100%;
+      max-width: 320px;
+      background: #12122a;
+      border: 2px solid rgba(255, 100, 100, 0.35);
+      border-radius: 20px;
+      padding: 30px 24px 26px;
+      box-shadow: 0 0 40px rgba(255, 80, 80, 0.15);
+      text-align: center;
+    }
+    .confirm-card h3 {
+      font-size: 1.3rem;
+      letter-spacing: 3px;
+      color: #ff6eb4;
+      text-shadow: 0 0 12px #ff6eb466;
+      margin-bottom: 10px;
+    }
+    .confirm-card p {
+      font-size: 0.78rem;
+      color: #666;
+      letter-spacing: 1px;
+      line-height: 1.6;
+      margin-bottom: 24px;
+    }
+    .confirm-btns {
+      display: flex;
+      gap: 10px;
+    }
+    .btn-confirm-yes {
+      flex: 1;
+      padding: 12px;
+      border: none;
+      border-radius: 10px;
+      font-family: inherit;
+      font-size: 0.85rem;
+      letter-spacing: 2px;
+      text-transform: uppercase;
+      cursor: pointer;
+      background: linear-gradient(135deg, #ff6eb4, #cc44ff);
+      color: #fff;
+      transition: transform 0.1s;
+    }
+    .btn-confirm-yes:active { transform: scale(0.96); }
+    .btn-confirm-no {
+      flex: 1;
+      padding: 12px;
+      border: 1px solid rgba(255,255,255,0.1);
+      border-radius: 10px;
+      font-family: inherit;
+      font-size: 0.85rem;
+      letter-spacing: 2px;
+      text-transform: uppercase;
+      cursor: pointer;
+      background: rgba(255,255,255,0.06);
+      color: #888;
+      transition: transform 0.1s;
+    }
+    .btn-confirm-no:active { transform: scale(0.96); }
+
+    /* ── Info button ── */
+    #infoBtn {
+      position: fixed;
+      top: 14px;
+      right: 14px;
+      z-index: 50;
+      width: 36px;
+      height: 36px;
+      border-radius: 50%;
+      border: 2px solid rgba(204,68,255,0.5);
+      background: rgba(18,18,42,0.85);
+      backdrop-filter: blur(4px);
+      color: #cc44ff;
+      font-family: inherit;
+      font-size: 1rem;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      box-shadow: 0 0 12px rgba(204,68,255,0.3);
+      transition: transform 0.1s, box-shadow 0.1s;
+    }
+    #infoBtn:active { transform: scale(0.92); box-shadow: 0 0 20px rgba(204,68,255,0.6); }
+
+    /* ── Rules modal ── */
+    #rulesModal {
+      position: fixed;
+      inset: 0;
+      z-index: 100;
+      display: none;
+      align-items: flex-start;
+      justify-content: center;
+      background: rgba(8, 8, 16, 0.88);
+      backdrop-filter: blur(6px);
+      padding: 24px 16px;
+      overflow-y: auto;
+    }
+    #rulesModal.show { display: flex; }
+
+    .rules-card {
+      position: relative;
+      width: 100%;
+      max-width: 420px;
+      background: #12122a;
+      border: 2px solid rgba(204,68,255,0.3);
+      border-radius: 20px;
+      padding: 32px 22px 28px;
+      box-shadow: 0 0 40px rgba(204,68,255,0.2);
+      margin: auto;
+    }
+
+    .rules-close {
+      position: absolute;
+      top: 14px; right: 16px;
+      background: none;
+      border: none;
+      color: #555;
+      font-size: 1.2rem;
+      cursor: pointer;
+      line-height: 1;
+      padding: 4px 6px;
+      transition: color 0.15s;
+    }
+    .rules-close:hover { color: #cc44ff; }
+
+    .rules-card > h2 {
+      text-align: center;
+      font-size: 1.4rem;
+      letter-spacing: 4px;
+      background: linear-gradient(90deg, #ff6eb4, #cc44ff, #44aaff);
+      background-size: 200% auto;
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+      background-clip: text;
+      animation: rainbow 3s linear infinite;
+      margin-bottom: 22px;
+    }
+
+    .rules-section-title {
+      font-size: 0.68rem;
+      letter-spacing: 3px;
+      text-transform: uppercase;
+      color: #555;
+      border-bottom: 1px solid rgba(255,255,255,0.07);
+      padding-bottom: 6px;
+      margin-bottom: 14px;
+      margin-top: 20px;
+    }
+    .rules-section-title:first-of-type { margin-top: 0; }
+
+    .rule-item {
+      display: flex;
+      gap: 12px;
+      align-items: flex-start;
+      margin-bottom: 14px;
+    }
+    .rule-dot {
+      flex-shrink: 0;
+      width: 12px;
+      height: 12px;
+      border-radius: 50%;
+      margin-top: 3px;
+    }
+    .rule-dot.pink   { background: #ff6eb4; box-shadow: 0 0 6px #ff6eb4aa; }
+    .rule-dot.purple { background: #cc44ff; box-shadow: 0 0 6px #cc44ffaa; }
+    .rule-dot.green  { background: #44ff88; box-shadow: 0 0 6px #44ff88aa; }
+    .rule-dot.yellow { background: #ffe844; box-shadow: 0 0 6px #ffe844aa; }
+    .rule-dot.blue   { background: #44aaff; box-shadow: 0 0 6px #44aaffaa; }
+
+    .rule-item p {
+      font-size: 0.8rem;
+      color: #aaa;
+      line-height: 1.6;
+      font-family: 'Arial', sans-serif;
+      font-weight: normal;
+      letter-spacing: 0;
+    }
+    .rule-item p strong {
+      color: #ddd;
+      font-family: 'Righteous', sans-serif;
+      font-size: 0.75rem;
+      letter-spacing: 1px;
+      text-transform: uppercase;
+    }
+
+    /* ── Spin wheel button ── */
+    .btn-spin-wheel {
+      display: block;
+      width: 100%;
+      padding: 13px;
+      border: none;
+      border-radius: 12px;
+      font-family: inherit;
+      font-size: 1rem;
+      letter-spacing: 2px;
+      text-transform: uppercase;
+      cursor: pointer;
+      background: linear-gradient(135deg, #ffe844 0%, #ff6eb4 50%, #cc44ff 100%);
+      color: #111;
+      margin-bottom: 16px;
+      box-shadow: 0 0 22px rgba(255,232,68,0.35), 0 0 44px rgba(255,110,180,0.15);
+      transition: transform 0.1s, box-shadow 0.1s;
+    }
+    .btn-spin-wheel:active {
+      transform: scale(0.97);
+      box-shadow: 0 0 32px rgba(255,232,68,0.6), 0 0 60px rgba(204,68,255,0.3);
+    }
+
+    /* ── Wheel modal ── */
+    #wheelModal {
+      position: fixed;
+      inset: 0;
+      z-index: 100;
+      display: none;
+      align-items: center;
+      justify-content: center;
+      background: rgba(8,8,16,0.92);
+      backdrop-filter: blur(8px);
+      padding: 20px 16px;
+    }
+    #wheelModal.show { display: flex; }
+
+    .wheel-card {
+      width: 100%;
+      max-width: 340px;
+      background: #12122a;
+      border: 2px solid rgba(204,68,255,0.35);
+      border-radius: 24px;
+      padding: 24px 20px 22px;
+      box-shadow: 0 0 50px rgba(204,68,255,0.25), 0 0 90px rgba(255,110,180,0.1);
+      text-align: center;
+      position: relative;
+    }
+
+    .wheel-card-title {
+      font-size: 1.1rem;
+      letter-spacing: 4px;
+      background: linear-gradient(90deg, #ffe844, #ff6eb4, #cc44ff, #44aaff);
+      background-size: 300% auto;
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+      background-clip: text;
+      animation: rainbow 2s linear infinite;
+      margin-bottom: 18px;
+    }
+
+    .wheel-close {
+      position: absolute;
+      top: 14px; right: 16px;
+      background: none;
+      border: none;
+      color: #555;
+      font-size: 1.2rem;
+      cursor: pointer;
+      padding: 4px 6px;
+      transition: color 0.15s;
+    }
+    .wheel-close:hover { color: #cc44ff; }
+
+    .wheel-pointer-wrap {
+      position: relative;
+      display: inline-block;
+    }
+
+    .wheel-pointer {
+      position: absolute;
+      top: -2px;
+      left: 50%;
+      transform: translateX(-50%);
+      width: 0; height: 0;
+      border-left: 12px solid transparent;
+      border-right: 12px solid transparent;
+      border-top: 28px solid #fff;
+      filter: drop-shadow(0 0 8px rgba(255,255,255,0.9)) drop-shadow(0 0 16px rgba(204,68,255,0.7));
+      z-index: 2;
+    }
+
+    #wheelCanvas {
+      display: block;
+      border-radius: 50%;
+      filter: drop-shadow(0 0 18px rgba(204,68,255,0.5));
+    }
+
+    .wheel-result {
+      min-height: 50px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      margin: 14px 0 12px;
+    }
+
+    .result-pill {
+      display: inline-block;
+      padding: 9px 26px;
+      border-radius: 20px;
+      font-size: 1rem;
+      letter-spacing: 3px;
+      text-transform: uppercase;
+      animation: resultPop 0.5s cubic-bezier(0.34, 1.56, 0.64, 1) forwards;
+    }
+    @keyframes resultPop {
+      from { transform: scale(0.3); opacity: 0; }
+      to   { transform: scale(1);   opacity: 1; }
+    }
+
+    .btn-spin {
+      display: block;
+      width: 100%;
+      padding: 13px;
+      border: none;
+      border-radius: 12px;
+      font-family: inherit;
+      font-size: 1rem;
+      letter-spacing: 3px;
+      text-transform: uppercase;
+      cursor: pointer;
+      background: linear-gradient(135deg, #ff6eb4, #cc44ff, #44aaff);
+      color: #fff;
+      box-shadow: 0 0 20px rgba(204,68,255,0.4);
+      transition: transform 0.1s, opacity 0.2s;
+    }
+    .btn-spin:active { transform: scale(0.97); }
+    .btn-spin:disabled { opacity: 0.35; cursor: not-allowed; transform: none; }
+
+    /* ── Sparkle particles ── */
+    .sparkle {
+      position: fixed;
+      pointer-events: none;
+      z-index: 999;
+      border-radius: 50%;
+      animation: sparkleAnim 0.75s ease-out forwards;
+    }
+    @keyframes sparkleAnim {
+      0%   { opacity: 1; transform: scale(1.2) translate(0, 0); }
+      100% { opacity: 0; transform: scale(0)   translate(var(--dx), var(--dy)); }
+    }
+  </style>
+</head>
+<body>
+<canvas id="stars"></canvas>
+
+<!-- Info / rules button -->
+<button id="infoBtn" onclick="openRules()" title="Rules">i</button>
+
+<!-- Rules modal -->
+<div id="rulesModal">
+  <div class="rules-card">
+    <button class="rules-close" onclick="closeRules()">✕</button>
+    <h2>RULES</h2>
+
+    <p class="rules-section-title">A-Seite &mdash; Einsteiger</p>
+
+    <div class="rule-item">
+      <div class="rule-dot green"></div>
+      <p><strong>Green</strong><br>Gruppe oder Solokünstler – Schreibt auf, ob der Song von einem Solokünstler oder einer Band gesungen/gespielt wird. Die Antwort auf der Musikkarte zeigt das Symbol 👥, wenn es eine Gruppe ist. Auch besondere Kooperationen (mit Gastauftritten anderer Künstler) oder Duette gehören zur Kategorie „Gruppe".</p>
+    </div>
+    <div class="rule-item">
+      <div class="rule-dot pink"></div>
+      <p><strong>Pink</strong><br>Vor 2000? – Notiert „Ja", wenn der Song vor dem Jahr 2000 veröffentlicht wurde, und „Nein", wenn das Veröffentlichungsjahr 2000 oder später ist.</p>
+    </div>
+    <div class="rule-item">
+      <div class="rule-dot yellow"></div>
+      <p><strong>Yellow</strong><br>4 Jahre früher oder später – Schreibt das Jahr auf, in dem der Song veröffentlicht wurde. Der Spieler bzw. das Team bekommt einen Punkt, wenn die Antwort innerhalb der Zeitspanne von vier Jahren vor bis vier Jahre nach dem tatsächlichen Jahr liegt. Wer das Jahr exakt geraten hat, darf ein Kreuz auf der Bingo-Karte eines Mitspielers/Teams löschen.</p>
+    </div>
+    <div class="rule-item">
+      <div class="rule-dot purple"></div>
+      <p><strong>Purple</strong><br>Jahrzehnt – Schreibt auf, in welchem Jahrzehnt der Song herausgekommen ist, zum Beispiel „1960er" oder „Achtziger Jahre".</p>
+    </div>
+    <div class="rule-item">
+      <div class="rule-dot blue"></div>
+      <p><strong>Blue</strong><br>2 Jahre früher oder später – Notiert das Jahr, in dem der Song veröffentlicht wurde. Der Spieler bzw. das Team bekommt einen Punkt, wenn die Antwort innerhalb der Zeitspanne von zwei Jahren vor bis zwei Jahre nach dem tatsächlichen Jahr liegt. Wer das Jahr exakt geraten hat, darf ein Kreuz auf der Bingo-Karte eines Mitspielers/Teams löschen.</p>
+    </div>
+
+    <p class="rules-section-title">B-Seite &mdash; Fortgeschrittene</p>
+
+    <div class="rule-item">
+      <div class="rule-dot green"></div>
+      <p><strong>Green</strong><br>Titel des Songs – Notiert den Titel des Songs. Wenn der aufgeschriebene Titel fast, aber nicht ganz richtig ist, entscheiden die Mitspieler, ob es hierfür einen Punkt gibt.</p>
+    </div>
+    <div class="rule-item">
+      <div class="rule-dot pink"></div>
+      <p><strong>Pink</strong><br>Genaues Erscheinungsjahr – Notiert das Jahr, in dem der Song veröffentlicht wurde. Ist die Antwort genau richtig, bekommt der Spieler bzw. das Team einen Punkt.<br><em>Hinweis: Das Jahr auf der Karte ist das Jahr, in dem der Song herausgekommen ist oder von dem ursprünglichen Künstler erstmals öffentlich aufgeführt wurde.</em></p>
+    </div>
+    <div class="rule-item">
+      <div class="rule-dot yellow"></div>
+      <p><strong>Yellow</strong><br>Name der Band oder des Künstlers – Notiert den Namen! Handelt es sich um eine Zusammenarbeit mehrerer Künstler, wird der Name des wichtigsten Solokünstlers als korrekt akzeptiert.</p>
+    </div>
+    <div class="rule-item">
+      <div class="rule-dot purple"></div>
+      <p><strong>Purple</strong><br>Jahrzehnt – Schreibt auf, in welchem Jahrzehnt der Song herausgekommen ist, zum Beispiel „1960er" oder „Achtziger Jahre".</p>
+    </div>
+    <div class="rule-item">
+      <div class="rule-dot blue"></div>
+      <p><strong>Blue</strong><br>3 Jahre früher oder später – Notiert das Jahr, in dem der Song veröffentlicht wurde. Der Spieler bzw. das Team bekommt einen Punkt, wenn die Antwort innerhalb der Zeitspanne von drei Jahren vor bis drei Jahre nach dem tatsächlichen Jahr liegt.</p>
+    </div>
+  </div>
+</div>
+
+<!-- Spin wheel modal -->
+<div id="wheelModal">
+  <div class="wheel-card">
+    <button class="wheel-close" onclick="closeWheel()">✕</button>
+    <p class="wheel-card-title">SPIN THE WHEEL</p>
+    <div class="wheel-pointer-wrap">
+      <div class="wheel-pointer"></div>
+      <canvas id="wheelCanvas" width="270" height="270"></canvas>
+    </div>
+    <div class="wheel-result" id="wheelResult"></div>
+    <button class="btn-spin" id="spinBtn" onclick="spinWheel()">✦ Spin ✦</button>
+  </div>
+</div>
+
+<!-- Restart confirmation modal -->
+<div id="confirmModal">
+  <div class="confirm-card">
+    <h3>RESET BOARD?</h3>
+    <p>Are you sure you want to reset the board?<br>This will erase your progress.</p>
+    <div class="confirm-btns">
+      <button class="btn-confirm-yes" onclick="confirmRestart()">Yes, Reset</button>
+      <button class="btn-confirm-no"  onclick="cancelRestart()">Cancel</button>
+    </div>
+  </div>
+</div>
+
+<!-- Name entry overlay -->
+<div id="nameOverlay">
+  <div class="name-card">
+    <h2>WHO ARE YOU?</h2>
+    <p>✦ enter your name to play ✦</p>
+    <input id="nameInput" type="text" maxlength="20" placeholder="Your name..." autocomplete="off" spellcheck="false">
+    <button class="btn-lets-play" onclick="submitName()">Let's Play!</button>
+  </div>
+</div>
+
+<div class="container">
+  <h1>BINGO!</h1>
+  <p class="subtitle" id="subtitle">
+    <span class="dim">✦ disco edition ✦</span>
+  </p>
+
+  <div id="winBanner">🎉 BINGO! 🎉</div>
+
+  <div class="bingo-grid" id="bingoGrid"></div>
+
+  <button class="btn-spin-wheel" onclick="openWheel()">🎡 Spin the Wheel</button>
+
+  <p class="section-label">✦ Draw something ✦</p>
+  <div class="canvas-wrapper">
+    <canvas id="drawing" height="200"></canvas>
+    <div id="hiddenOverlay">
+      <svg viewBox="0 0 24 24" width="52" height="52" fill="none" stroke="#888" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/>
+        <circle cx="12" cy="12" r="3"/>
+        <line x1="3" y1="3" x2="21" y2="21"/>
+      </svg>
+      <span>Hidden</span>
+    </div>
+    <div class="color-strip" id="colorStrip">
+      <span>Pen</span>
+    </div>
+    <div class="canvas-controls">
+      <button class="btn btn-clear" onclick="clearCanvas()">Clear</button>
+      <button class="btn btn-hide" id="hideBtn" onclick="toggleHide()">Hide</button>
+    </div>
+  </div>
+
+  <button class="btn-new-game" onclick="restartGame()" style="margin-top:22px;">✦ Restart ✦</button>
+</div>
+
+<script>
+// ── Stars background ─────────────────────────────────────────────────
+const starsCanvas = document.getElementById('stars');
+const starsCtx = starsCanvas.getContext('2d');
+const starsList = [];
+
+function resizeStars() {
+  starsCanvas.width  = window.innerWidth;
+  starsCanvas.height = window.innerHeight;
+}
+
+function initStars() {
+  resizeStars();
+  for (let i = 0; i < 90; i++) {
+    starsList.push({
+      x:     Math.random() * starsCanvas.width,
+      y:     Math.random() * starsCanvas.height,
+      r:     0.4 + Math.random() * 1.6,
+      phase: Math.random() * Math.PI * 2,
+      speed: 0.015 + Math.random() * 0.04,
+    });
+  }
+}
+
+function animateStars(t) {
+  starsCtx.clearRect(0, 0, starsCanvas.width, starsCanvas.height);
+  for (const s of starsList) {
+    const b = 0.3 + 0.7 * Math.abs(Math.sin(s.phase + t * 0.001 * s.speed * 60));
+    starsCtx.beginPath();
+    starsCtx.arc(s.x, s.y, s.r, 0, Math.PI * 2);
+    starsCtx.fillStyle = `rgba(255,255,255,${b.toFixed(2)})`;
+    starsCtx.fill();
+  }
+  requestAnimationFrame(animateStars);
+}
+
+initStars();
+requestAnimationFrame(animateStars);
+window.addEventListener('resize', resizeStars);
+
+// ── Persistence ──────────────────────────────────────────────────────
+const STORAGE_KEY = 'hipsterBingo_v1';
+
+function loadState() {
+  try {
+    const raw = localStorage.getItem(STORAGE_KEY);
+    return raw ? JSON.parse(raw) : null;
+  } catch { return null; }
+}
+
+function saveState() {
+  localStorage.setItem(STORAGE_KEY, JSON.stringify({ playerName, board }));
+}
+
+function clearState() {
+  localStorage.removeItem(STORAGE_KEY);
+}
+
+// ── Bingo game ───────────────────────────────────────────────────────
+const COLORS = ['pink', 'purple', 'green', 'yellow', 'blue'];
+let board = [];
+let playerName = '';
+
+function shuffle(arr) {
+  const a = [...arr];
+  for (let i = a.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [a[i], a[j]] = [a[j], a[i]];
+  }
+  return a;
+}
+
+function updateSubtitle() {
+  document.getElementById('subtitle').innerHTML = playerName
+    ? `<span class="player-name">${escapeHtml(playerName)}</span><span class="dim">'s board</span>`
+    : '<span class="dim">✦ disco edition ✦</span>';
+}
+
+function escapeHtml(s) {
+  return s.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+}
+
+function showNameOverlay() {
+  const overlay = document.getElementById('nameOverlay');
+  overlay.classList.remove('hidden');
+  // Pre-fill with existing name for quick re-entry
+  document.getElementById('nameInput').value = playerName;
+  setTimeout(() => document.getElementById('nameInput').focus(), 100);
+}
+
+function hideNameOverlay() {
+  document.getElementById('nameOverlay').classList.add('hidden');
+}
+
+function submitName() {
+  const val = document.getElementById('nameInput').value.trim();
+  if (!val) {
+    document.getElementById('nameInput').focus();
+    return;
+  }
+  playerName = val;
+  hideNameOverlay();
+  newGame();
+}
+
+function newGame() {
+  board = shuffle(COLORS.flatMap(c => Array(5).fill(c)))
+    .map(color => ({ color, crossed: false }));
+  document.getElementById('winBanner').classList.remove('show');
+  updateSubtitle();
+  renderBoard();
+  saveState();
+}
+
+function restartGame() {
+  document.getElementById('confirmModal').classList.add('show');
+}
+
+function confirmRestart() {
+  document.getElementById('confirmModal').classList.remove('show');
+  clearState();
+  showNameOverlay();
+}
+
+function cancelRestart() {
+  document.getElementById('confirmModal').classList.remove('show');
+}
+
+function openRules()  { document.getElementById('rulesModal').classList.add('show'); }
+function closeRules() { document.getElementById('rulesModal').classList.remove('show'); }
+
+function renderBoard() {
+  const grid = document.getElementById('bingoGrid');
+  grid.innerHTML = '';
+  board.forEach((cell, i) => {
+    const div = document.createElement('div');
+    div.className = `cell ${cell.color}${cell.crossed ? ' crossed' : ''}`;
+    div.addEventListener('click', () => toggleCell(i));
+    div.addEventListener('touchend', e => { e.preventDefault(); toggleCell(i); });
+    grid.appendChild(div);
+  });
+}
+
+function toggleCell(index) {
+  board[index].crossed = !board[index].crossed;
+  const cells = document.querySelectorAll('.cell');
+  const el = cells[index];
+  el.classList.toggle('crossed');
+  if (board[index].crossed) spawnSparkles(el);
+  checkBingo();
+  saveState();
+}
+
+function checkBingo() {
+  const cells = document.querySelectorAll('.cell');
+  cells.forEach(c => c.classList.remove('bingo-win'));
+
+  const wins = [];
+  for (let r = 0; r < 5; r++)
+    if ([0,1,2,3,4].every(c => board[r*5+c].crossed))
+      wins.push([0,1,2,3,4].map(c => r*5+c));
+  for (let c = 0; c < 5; c++)
+    if ([0,1,2,3,4].every(r => board[r*5+c].crossed))
+      wins.push([0,1,2,3,4].map(r => r*5+c));
+  if ([0,6,12,18,24].every(i => board[i].crossed)) wins.push([0,6,12,18,24]);
+  if ([4,8,12,16,20].every(i => board[i].crossed)) wins.push([4,8,12,16,20]);
+
+  if (wins.length) {
+    new Set(wins.flat()).forEach(i => cells[i].classList.add('bingo-win'));
+    document.getElementById('winBanner').classList.add('show');
+  }
+}
+
+function spawnSparkles(el) {
+  const rect = el.getBoundingClientRect();
+  const cx = rect.left + rect.width / 2;
+  const cy = rect.top  + rect.height / 2;
+  const palette = ['#ff6eb4','#cc44ff','#44ff88','#ffe844','#44aaff'];
+  for (let i = 0; i < 10; i++) {
+    const span = document.createElement('span');
+    span.className = 'sparkle';
+    const angle = (i / 10) * Math.PI * 2 + Math.random() * 0.5;
+    const dist  = 28 + Math.random() * 36;
+    const size  = 5 + Math.random() * 5;
+    Object.assign(span.style, {
+      left:       `${cx}px`,
+      top:        `${cy}px`,
+      width:      `${size}px`,
+      height:     `${size}px`,
+      background: palette[Math.floor(Math.random() * palette.length)],
+      '--dx':     `${Math.cos(angle) * dist}px`,
+      '--dy':     `${Math.sin(angle) * dist}px`,
+    });
+    document.body.appendChild(span);
+    setTimeout(() => span.remove(), 800);
+  }
+}
+
+// ── Spin wheel ───────────────────────────────────────────────────────
+const WHEEL_COLORS_LIST = ['pink', 'purple', 'green', 'yellow', 'blue'];
+const WHEEL_HEX = {
+  pink:   '#ff6eb4',
+  purple: '#cc44ff',
+  green:  '#44ff88',
+  yellow: '#ffe844',
+  blue:   '#44aaff',
+};
+let wheelRotation = 0;
+let wheelSpinning = false;
+let wheelAnimFrame = null;
+
+function lightenColor(hex, amt) {
+  const r = Math.min(255, parseInt(hex.slice(1,3), 16) + amt);
+  const g = Math.min(255, parseInt(hex.slice(3,5), 16) + amt);
+  const b = Math.min(255, parseInt(hex.slice(5,7), 16) + amt);
+  return `rgb(${r},${g},${b})`;
+}
+
+function drawWheelFrame() {
+  const canvas = document.getElementById('wheelCanvas');
+  if (!canvas) return;
+  const ctx = canvas.getContext('2d');
+  const size = canvas.width;
+  const cx = size / 2, cy = size / 2;
+  const r = size / 2 - 6;
+  const slice = (2 * Math.PI) / 5;
+
+  ctx.clearRect(0, 0, size, size);
+
+  // Segments
+  for (let i = 0; i < 5; i++) {
+    const start = wheelRotation + i * slice - Math.PI / 2;
+    const end   = start + slice;
+    const mid   = start + slice / 2;
+    const hex   = WHEEL_HEX[WHEEL_COLORS_LIST[i]];
+
+    const grad = ctx.createRadialGradient(cx, cy, r * 0.08, cx, cy, r);
+    grad.addColorStop(0,    lightenColor(hex, 90));
+    grad.addColorStop(0.4,  lightenColor(hex, 30));
+    grad.addColorStop(1,    hex);
+
+    ctx.beginPath();
+    ctx.moveTo(cx, cy);
+    ctx.arc(cx, cy, r, start, end);
+    ctx.closePath();
+    ctx.fillStyle = grad;
+    ctx.shadowBlur = 0;
+    ctx.fill();
+
+    // Light glare (upper-left quadrant)
+    const glareGrad = ctx.createRadialGradient(cx * 0.65, cy * 0.55, 0, cx, cy, r * 0.65);
+    glareGrad.addColorStop(0, 'rgba(255,255,255,0.22)');
+    glareGrad.addColorStop(1, 'rgba(255,255,255,0)');
+    ctx.beginPath();
+    ctx.moveTo(cx, cy);
+    ctx.arc(cx, cy, r, start, end);
+    ctx.closePath();
+    ctx.fillStyle = glareGrad;
+    ctx.fill();
+
+    // Color name text — rotated along the radius
+    ctx.save();
+    ctx.translate(cx, cy);
+    ctx.rotate(mid);
+    ctx.textAlign    = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillStyle = 'rgba(0,0,0,0.45)';
+    ctx.font = `bold ${Math.round(size * 0.042)}px 'Righteous', Arial, sans-serif`;
+    ctx.fillText(WHEEL_COLORS_LIST[i].toUpperCase(), r * 0.6, 0);
+    ctx.restore();
+  }
+
+  // Divider lines
+  for (let i = 0; i < 5; i++) {
+    const a = wheelRotation + i * slice - Math.PI / 2;
+    ctx.beginPath();
+    ctx.moveTo(cx, cy);
+    ctx.lineTo(cx + r * Math.cos(a), cy + r * Math.sin(a));
+    ctx.strokeStyle = 'rgba(0,0,0,0.4)';
+    ctx.lineWidth = 2.5;
+    ctx.shadowBlur = 0;
+    ctx.stroke();
+  }
+
+  // Outer tick marks
+  for (let t = 0; t < 40; t++) {
+    const a     = (t / 40) * Math.PI * 2;
+    const major = t % 8 === 0;
+    const inner = r - (major ? 10 : 5);
+    ctx.beginPath();
+    ctx.moveTo(cx + r * Math.cos(a), cy + r * Math.sin(a));
+    ctx.lineTo(cx + inner * Math.cos(a), cy + inner * Math.sin(a));
+    ctx.strokeStyle = major ? 'rgba(255,255,255,0.55)' : 'rgba(255,255,255,0.2)';
+    ctx.lineWidth   = major ? 2 : 1;
+    ctx.stroke();
+  }
+
+  // Outer ring glow
+  ctx.beginPath();
+  ctx.arc(cx, cy, r, 0, Math.PI * 2);
+  ctx.strokeStyle = 'rgba(255,255,255,0.22)';
+  ctx.lineWidth   = 3;
+  ctx.shadowBlur  = 14;
+  ctx.shadowColor = 'rgba(255,255,255,0.35)';
+  ctx.stroke();
+  ctx.shadowBlur = 0;
+
+  // Center hub
+  const hubR    = size * 0.065;
+  const hubGrad = ctx.createRadialGradient(cx - hubR * 0.35, cy - hubR * 0.35, 0, cx, cy, hubR);
+  hubGrad.addColorStop(0, '#4a4a6a');
+  hubGrad.addColorStop(1, '#12122a');
+  ctx.beginPath();
+  ctx.arc(cx, cy, hubR, 0, Math.PI * 2);
+  ctx.fillStyle  = hubGrad;
+  ctx.shadowBlur = 14;
+  ctx.shadowColor = '#cc44ff';
+  ctx.fill();
+  ctx.shadowBlur  = 0;
+  ctx.strokeStyle = 'rgba(255,255,255,0.35)';
+  ctx.lineWidth   = 1.5;
+  ctx.stroke();
+
+  // Center pin
+  ctx.beginPath();
+  ctx.arc(cx, cy, size * 0.018, 0, Math.PI * 2);
+  ctx.fillStyle  = '#cc44ff';
+  ctx.shadowBlur = 10;
+  ctx.shadowColor = '#cc44ff';
+  ctx.fill();
+  ctx.shadowBlur = 0;
+}
+
+function openWheel() {
+  document.getElementById('wheelModal').classList.add('show');
+  drawWheelFrame();
+}
+
+function closeWheel() {
+  document.getElementById('wheelModal').classList.remove('show');
+  if (wheelAnimFrame) { cancelAnimationFrame(wheelAnimFrame); wheelAnimFrame = null; }
+}
+
+function spinWheel() {
+  if (wheelSpinning) return;
+  wheelSpinning = true;
+  document.getElementById('wheelResult').innerHTML = '';
+  const btn = document.getElementById('spinBtn');
+  btn.disabled = true;
+
+  const totalRot = (6 + Math.floor(Math.random() * 6)) * Math.PI * 2 + Math.random() * Math.PI * 2;
+  const startRot = wheelRotation;
+  const dur      = 4000 + Math.random() * 1500;
+  let t0 = null;
+
+  function easeOut(t) { return 1 - Math.pow(1 - t, 4); }
+
+  function tick(now) {
+    if (!t0) t0 = now;
+    const p = Math.min((now - t0) / dur, 1);
+    wheelRotation = startRot + totalRot * easeOut(p);
+    drawWheelFrame();
+    if (p < 1) {
+      wheelAnimFrame = requestAnimationFrame(tick);
+    } else {
+      wheelSpinning = false;
+      btn.disabled  = false;
+      revealWheelResult();
+    }
+  }
+  wheelAnimFrame = requestAnimationFrame(tick);
+}
+
+function revealWheelResult() {
+  const slice      = (2 * Math.PI) / 5;
+  const normalized = ((-wheelRotation % (2 * Math.PI)) + 2 * Math.PI) % (2 * Math.PI);
+  const idx        = Math.floor(normalized / slice) % 5;
+  const color      = WHEEL_COLORS_LIST[idx];
+  const hex        = WHEEL_HEX[color];
+
+  document.getElementById('wheelResult').innerHTML =
+    `<span class="result-pill" style="background:${hex};color:rgba(0,0,0,0.6);box-shadow:0 0 24px ${hex}cc,0 0 48px ${hex}66;">${color.toUpperCase()}</span>`;
+
+  // Burst sparkles from wheel centre
+  const canvas = document.getElementById('wheelCanvas');
+  const rect   = canvas.getBoundingClientRect();
+  const wcx    = rect.left + rect.width  / 2;
+  const wcy    = rect.top  + rect.height / 2;
+  for (let i = 0; i < 20; i++) {
+    const span  = document.createElement('span');
+    span.className = 'sparkle';
+    const angle = (i / 20) * Math.PI * 2 + Math.random() * 0.35;
+    const dist  = 40 + Math.random() * 90;
+    const sz    = 4 + Math.random() * 8;
+    Object.assign(span.style, {
+      left:       `${wcx}px`,
+      top:        `${wcy}px`,
+      width:      `${sz}px`,
+      height:     `${sz}px`,
+      background: hex,
+      '--dx':     `${Math.cos(angle) * dist}px`,
+      '--dy':     `${Math.sin(angle) * dist}px`,
+    });
+    document.body.appendChild(span);
+    setTimeout(() => span.remove(), 900);
+  }
+}
+
+// ── Drawing canvas ───────────────────────────────────────────────────
+const drawCanvas = document.getElementById('drawing');
+const drawCtx    = drawCanvas.getContext('2d');
+let isDrawing = false;
+let lastX = 0, lastY = 0;
+let penColor = '#cc44ff';
+let canvasHidden = false;
+
+const PEN_COLORS = [
+  { hex: '#cc44ff', label: 'purple' },
+  { hex: '#ff6eb4', label: 'pink'   },
+  { hex: '#44aaff', label: 'blue'   },
+  { hex: '#44ff88', label: 'green'  },
+  { hex: '#ffe844', label: 'yellow' },
+  { hex: '#ffffff', label: 'white'  },
+];
+
+function buildColorStrip() {
+  const strip = document.getElementById('colorStrip');
+  PEN_COLORS.forEach(({ hex, label }) => {
+    const sw = document.createElement('div');
+    sw.className = 'pen-swatch' + (hex === penColor ? ' active' : '');
+    sw.style.background = hex;
+    sw.title = label;
+    sw.addEventListener('click', () => {
+      penColor = hex;
+      strip.querySelectorAll('.pen-swatch').forEach(s => s.classList.remove('active'));
+      sw.classList.add('active');
+    });
+    strip.appendChild(sw);
+  });
+}
+
+function resizeDrawCanvas() {
+  const img = drawCtx.getImageData(0, 0, drawCanvas.width, drawCanvas.height);
+  const oldW = drawCanvas.width;
+  const oldH = drawCanvas.height;
+  drawCanvas.width = drawCanvas.parentElement.clientWidth - 4;
+  drawCanvas.height = 200;
+  if (oldW > 0) {
+    const tmp = document.createElement('canvas');
+    tmp.width = oldW; tmp.height = oldH;
+    tmp.getContext('2d').putImageData(img, 0, 0);
+    drawCtx.drawImage(tmp, 0, 0, oldW, oldH, 0, 0, drawCanvas.width, drawCanvas.height);
+  }
+}
+
+function getDrawPos(e) {
+  const rect = drawCanvas.getBoundingClientRect();
+  const scaleX = drawCanvas.width  / rect.width;
+  const scaleY = drawCanvas.height / rect.height;
+  const src = e.touches ? e.touches[0] : e;
+  return {
+    x: (src.clientX - rect.left) * scaleX,
+    y: (src.clientY - rect.top)  * scaleY,
+  };
+}
+
+function startDraw(e) {
+  e.preventDefault();
+  isDrawing = true;
+  const p = getDrawPos(e);
+  lastX = p.x; lastY = p.y;
+  drawCtx.beginPath();
+  drawCtx.arc(lastX, lastY, 1.5, 0, Math.PI * 2);
+  drawCtx.fillStyle = penColor;
+  drawCtx.shadowBlur  = 10;
+  drawCtx.shadowColor = penColor;
+  drawCtx.fill();
+}
+
+function doDraw(e) {
+  e.preventDefault();
+  if (!isDrawing) return;
+  const p = getDrawPos(e);
+  drawCtx.strokeStyle = penColor;
+  drawCtx.lineWidth   = 3;
+  drawCtx.lineCap     = 'round';
+  drawCtx.lineJoin    = 'round';
+  drawCtx.shadowBlur  = 10;
+  drawCtx.shadowColor = penColor;
+  drawCtx.beginPath();
+  drawCtx.moveTo(lastX, lastY);
+  drawCtx.lineTo(p.x, p.y);
+  drawCtx.stroke();
+  lastX = p.x; lastY = p.y;
+}
+
+function stopDraw() { isDrawing = false; }
+
+drawCanvas.addEventListener('mousedown',  startDraw);
+drawCanvas.addEventListener('mousemove',  doDraw);
+drawCanvas.addEventListener('mouseup',    stopDraw);
+drawCanvas.addEventListener('mouseleave', stopDraw);
+drawCanvas.addEventListener('touchstart', startDraw, { passive: false });
+drawCanvas.addEventListener('touchmove',  doDraw,    { passive: false });
+drawCanvas.addEventListener('touchend',   stopDraw);
+
+function clearCanvas() {
+  drawCtx.clearRect(0, 0, drawCanvas.width, drawCanvas.height);
+}
+
+function toggleHide() {
+  canvasHidden = !canvasHidden;
+  drawCanvas.style.visibility = canvasHidden ? 'hidden' : 'visible';
+  drawCanvas.style.height = canvasHidden ? `${drawCanvas.height}px` : '';
+  document.getElementById('hiddenOverlay').classList.toggle('show', canvasHidden);
+  document.getElementById('hideBtn').textContent = canvasHidden ? 'Show' : 'Hide';
+}
+
+// Allow Enter key in name input
+document.getElementById('nameInput').addEventListener('keydown', e => {
+  if (e.key === 'Enter') submitName();
+});
+
+// ── Init ─────────────────────────────────────────────────────────────
+window.addEventListener('load', () => {
+  buildColorStrip();
+  resizeDrawCanvas();
+
+  const saved = loadState();
+  if (saved && saved.playerName && Array.isArray(saved.board) && saved.board.length === 25) {
+    playerName = saved.playerName;
+    board = saved.board;
+    hideNameOverlay();
+    updateSubtitle();
+    renderBoard();
+    checkBingo();
+  } else {
+    showNameOverlay();
+  }
+});
+
+window.addEventListener('resize', resizeDrawCanvas);
+</script>
+</body>
+</html>
